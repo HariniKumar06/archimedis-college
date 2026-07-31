@@ -1,3 +1,4 @@
+import os
 import random
 
 from flask import Flask, render_template, request, redirect, url_for, flash, session
@@ -5,7 +6,7 @@ from flask import Flask, render_template, request, redirect, url_for, flash, ses
 import database
 
 app = Flask(__name__)
-app.secret_key = "dev-secret-key-change-later"
+app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key-change-later")
 app.teardown_appcontext(database.close_db)
 database.init_db(app)
 
@@ -204,4 +205,8 @@ def logout():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000)),
+        debug=os.environ.get("RENDER") is None,
+    )
