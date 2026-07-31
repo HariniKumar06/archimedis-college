@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Course Details - Archimedis College{% endblock %}
+{% block content %}
+<section class="page-header">
+    <h1>{{ student.course }} - Curriculum</h1>
+</section>
+<section class="content-block">
+    {% for semester, subject_list in subjects_by_semester.items() %}
+    <h2>{{ semester }}</h2>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Subject Code</th>
+                <th>Subject Name</th>
+                <th>Notes</th>
+                <th>Question Bank</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for subject in subject_list %}
+            <tr>
+                <td>{{ subject.code }}</td>
+                <td>{{ subject.name }}</td>
+                <td>{{ subject.notes }}</td>
+                <td>{{ subject.question_bank }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endfor %}
+    <a href="{{ url_for('dashboard') }}" class="btn" style="margin-top:20px; display:inline-block;">Back to Dashboard</a>
+</section>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Archimedis College{% endblock %}
+{% block content %}
+<section class="page-header">
+    <h1>Welcome, {{ student.name }}</h1>
+</section>
+<section class="content-block">
+    <div class="features-grid">
+        <a href="{{ url_for('course_details') }}" class="feature-card">
+            <h3>📚 Course</h3>
+            <p>{{ student.course }}</p>
+        </a>
+        <a href="{{ url_for('year_info_page') }}" class="feature-card">
+            <h3>🎓 Year</h3>
+            <p>{{ student.year }}</p>
+        </a>
+        <a href="{{ url_for('attendance_sheet') }}" class="feature-card">
+            <h3>✅ Attendance</h3>
+            <p>{{ student.attendance }}</p>
+        </a>
+    </div>
+
+    <a href="{{ url_for('logout') }}" class="btn" style="margin-top: 30px; display: inline-block;">Logout</a>
+</section>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Student Portal - Archimedis College{% endblock %}
+{% block content %}
+<section class="page-header">
+    <h1>Student Portal Login</h1>
+</section>
+<section class="content-block">
+    <form method="POST" class="contact-form">
+        <label for="student_id">Student ID</label>
+        <input type="text" id="student_id" name="student_id" placeholder="e.g. S1001" required>
+
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" required>
+
+        <button type="submit" class="btn">Login</button>
+    </form>
+
+    <div class="contact-info">
+        <p><strong>Demo credentials to test:</strong></p>
+        <p>Student ID: S1001 &nbsp; Password: pass123</p>
+    </div>
+</section>
+{% endblock %}

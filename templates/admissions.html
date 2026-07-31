@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Admissions - Archimedis College{% endblock %}
+{% block content %}
+<section class="page-header">
+    <h1>Admissions</h1>
+</section>
+<section class="content-block">
+    <h2>How to Apply</h2>
+    <ol class="steps">
+        <li>Fill out the online application form</li>
+        <li>Submit required documents (transcripts, ID proof)</li>
+        <li>Attend the entrance interview</li>
+        <li>Receive your admission decision</li>
+    </ol>
+
+    <h2>Eligibility</h2>
+    <p>Applicants must have completed higher secondary education with a minimum of 50% aggregate marks.</p>
+
+    <h2>Register for Admission</h2>
+    <p>Ready to take the next step? Register your details below and our admissions team will contact you to schedule your appointment.</p>
+    <a href="{{ url_for('register') }}" class="btn">Register for Admission</a>
+    <a href="{{ url_for('contact') }}" class="btn" style="margin-left: 12px;">Contact Admissions Office</a>
+</section>
+{% endblock %}
