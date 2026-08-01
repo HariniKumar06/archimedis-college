@@ -93,7 +93,7 @@ def _seed_if_empty(db):
             ("Computer Science", "4 Years", 60),
             ("Business Administration", "3 Years", 50),
             ("Electronics Engineering", "4 Years", 40),
-            ("Information Technology", "3 Years", 30),
+            ("Information Technology", "4 Years", 30),
         ],
     )
 
