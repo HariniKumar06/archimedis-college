@@ -29,6 +29,16 @@ def slugify(name):
     return name.lower().replace(" ", "-")
 
 
+@app.context_processor
+def inject_asset_version():
+    style_path = os.path.join(app.static_folder, "css", "style.css")
+    try:
+        version = int(os.path.getmtime(style_path))
+    except OSError:
+        version = 0
+    return {"asset_version": version}
+
+
 app.jinja_env.filters["slugify"] = slugify
 
 
