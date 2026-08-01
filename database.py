@@ -48,6 +48,11 @@ CREATE TABLE IF NOT EXISTS year_info (
     notice TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS department_info (
+    course TEXT PRIMARY KEY,
+    about TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS appointment_requests (
     reference TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -149,11 +154,96 @@ def _seed_if_empty(db):
         ],
     )
 
+    db.executemany(
+        "INSERT INTO department_info (course, about) VALUES (?, ?)",
+        [
+            (
+                "Computer Science",
+                "The Department of Computer Science and Engineering is one of Archimedis "
+                "College's founding departments, running continuously since the college's "
+                "establishment in 1985. Over four decades, it has grown alongside the "
+                "software industry itself, starting with a single computer lab and now "
+                "housing dedicated facilities for programming, data structures, and "
+                "systems design.\n\n"
+                "Students work through a curriculum built around problem-solving: data "
+                "structures and algorithms in the early semesters, followed by database "
+                "management systems, operating systems, and computer networks as the "
+                "foundation for specialization. The department encourages hands-on coding "
+                "from day one rather than treating programming as a theory subject.\n\n"
+                "Faculty maintain close ties with the local IT industry, and final-year "
+                "students regularly complete internships at software firms in Chennai "
+                "before graduating. The department's placement record reflects this — most "
+                "CS graduates receive job offers before their final semester ends."
+            ),
+            (
+                "Business Administration",
+                "Where the engineering departments are built around labs, Business "
+                "Administration is built around the case study — real (and disguised) "
+                "business situations that students argue through in small groups before a "
+                "professor ever gives an opinion. It's a deliberately different teaching "
+                "style within Archimedis College, closer to a discussion seminar than a "
+                "lecture hall.\n\n"
+                "The three-year program moves from foundational management and economics "
+                "in year one, through financial accounting and organizational behavior, "
+                "into marketing management and business statistics by year two, building "
+                "toward a final year where students design and pitch a business plan of "
+                "their own choosing.\n\n"
+                "A number of graduates go on to join family businesses or start their own "
+                "ventures rather than take a traditional corporate job, and the department "
+                "leans into this: an informal 'entrepreneurship hour' runs most Friday "
+                "afternoons, open to any student who wants feedback on a business idea, "
+                "whether or not they're enrolled in the course that semester."
+            ),
+            (
+                "Electronics Engineering",
+                "Electronics Engineering at Archimedis College sits physically apart from "
+                "the other departments, in its own block, with a hardware lab that hums "
+                "audibly from the corridor outside. Where Computer Science trains students "
+                "to work in software, this department trains them to work with the "
+                "physical layer underneath it: circuits, signal processing, embedded "
+                "systems, and communication hardware.\n\n"
+                "The four-year program is deliberately lab-heavy. Students spend a "
+                "significant share of their timetable soldering, debugging circuits, and "
+                "programming microcontrollers rather than sitting through lecture-only "
+                "sessions, on the reasoning that electronics is something you learn by "
+                "building, not just reading about.\n\n"
+                "Because embedded systems work sits between computing and hardware, EEE "
+                "graduates from Archimedis are hired both by core electronics "
+                "manufacturers and by software companies building IoT and hardware-"
+                "adjacent products — a broader placement spread than any other single "
+                "department on campus."
+            ),
+            (
+                "Information Technology",
+                "Information Technology is Archimedis College's newest department, "
+                "introduced to cover ground that a traditional Computer Science "
+                "curriculum increasingly leaves out: networking, cloud infrastructure, "
+                "systems administration, and security — the layer that keeps software "
+                "actually running once it leaves a developer's laptop.\n\n"
+                "The program is structured around infrastructure rather than application "
+                "code: students work through networking fundamentals and system "
+                "administration before moving into cloud platforms and security practices "
+                "in later semesters, with an emphasis on operating real systems rather "
+                "than only simulating them on paper.\n\n"
+                "Because this is a newer department, class sizes are intentionally kept "
+                "smaller than the college's older programs, and several students each year "
+                "pursue industry certifications in networking and cloud platforms "
+                "alongside their coursework, something the department actively encourages "
+                "rather than treating as optional extra-curricular effort."
+            ),
+        ],
+    )
+
 
 # --- Query helpers used by app.py routes ---
 
 def get_all_courses():
     return get_db().execute("SELECT name, duration, seats FROM courses ORDER BY id").fetchall()
+
+
+def get_department_info(course):
+    row = get_db().execute("SELECT about FROM department_info WHERE course = ?", (course,)).fetchone()
+    return row["about"] if row else None
 
 
 def get_student(student_id):

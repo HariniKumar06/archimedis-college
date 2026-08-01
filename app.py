@@ -25,6 +25,13 @@ def generate_captcha():
     return "".join(random.choices(pool, k=6))
 
 
+def slugify(name):
+    return name.lower().replace(" ", "-")
+
+
+app.jinja_env.filters["slugify"] = slugify
+
+
 @app.route("/")
 def home():
     return render_template("index.html", courses=database.get_all_courses())
@@ -38,6 +45,16 @@ def about():
 @app.route("/courses")
 def courses_page():
     return render_template("courses.html", courses=database.get_all_courses())
+
+
+@app.route("/courses/<slug>")
+def course_detail(slug):
+    for course in database.get_all_courses():
+        if slugify(course["name"]) == slug:
+            about = database.get_department_info(course["name"])
+            return render_template("course_detail.html", course=course, about=about)
+    flash("Course not found.")
+    return redirect(url_for("courses_page"))
 
 
 @app.route("/admissions")
