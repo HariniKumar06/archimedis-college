@@ -162,6 +162,8 @@ body {
 .course-card .btn {
     margin-top: auto;
     align-self: flex-start;
+    padding: 8px 16px;
+    font-size: 0.85rem;
 }
 
 .course-card h3 {
