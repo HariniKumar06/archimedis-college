@@ -160,12 +160,14 @@ body {
 }
 
 .course-card h3 {
-    font-size: 1.3rem;
+    font-size: 1.1rem;
+    white-space: nowrap;
 }
 
 .course-card p {
     margin-bottom: 4px;
     font-size: 1.02rem;
+    text-align: center;
 }
 
 .course-card .btn {
