@@ -1,11 +1,18 @@
 import os
 import random
+from functools import wraps
 
-from flask import Flask, render_template, request, redirect, url_for, flash, session
+from flask import Flask, abort, jsonify, request, send_from_directory, session
 
 import database
 
-app = Flask(__name__)
+FRONTEND_DIST = os.path.join(os.path.dirname(__file__), "frontend", "dist")
+
+# static_folder=None disables Flask's automatic static route, which would
+# otherwise collide with the catch-all SPA route below (both match /<path:...>,
+# and Flask's implicit rule wins by registration order) and 404 on refresh of
+# any deep client-side route like /register.
+app = Flask(__name__, static_folder=None)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key-change-later")
 app.teardown_appcontext(database.close_db)
 database.init_db(app)
@@ -29,150 +36,113 @@ def slugify(name):
     return name.lower().replace(" ", "-")
 
 
-@app.context_processor
-def inject_asset_version():
-    style_path = os.path.join(app.static_folder, "css", "style.css")
-    try:
-        version = int(os.path.getmtime(style_path))
-    except OSError:
-        version = 0
-    return {"asset_version": version}
+@app.route("/api/courses")
+def api_courses():
+    courses = [dict(c) for c in database.get_all_courses()]
+    for course in courses:
+        course["slug"] = slugify(course["name"])
+    return jsonify(courses)
 
 
-app.jinja_env.filters["slugify"] = slugify
-
-
-@app.route("/")
-def home():
-    return render_template("index.html", courses=database.get_all_courses())
-
-
-@app.route("/about")
-def about():
-    return render_template("about.html")
-
-
-@app.route("/courses")
-def courses_page():
-    return render_template("courses.html", courses=database.get_all_courses())
-
-
-@app.route("/courses/<slug>")
-def course_detail(slug):
+@app.route("/api/courses/<slug>")
+def api_course_detail(slug):
     for course in database.get_all_courses():
         if slugify(course["name"]) == slug:
             about = database.get_department_info(course["name"])
-            return render_template("course_detail.html", course=course, about=about)
-    flash("Course not found.")
-    return redirect(url_for("courses_page"))
+            course_dict = dict(course)
+            course_dict["slug"] = slug
+            return jsonify({"course": course_dict, "about": about})
+    return jsonify({"error": "Course not found."}), 404
 
 
-@app.route("/admissions")
-def admissions():
-    return render_template("admissions.html")
+@app.route("/api/contact", methods=["POST"])
+def api_contact():
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    email = (data.get("email") or "").strip()
+    message = (data.get("message") or "").strip()
+    if not all([name, email, message]):
+        return jsonify({"success": False, "error": "Please fill in all fields."}), 400
+    return jsonify({"success": True, "message": f"Thank you {name}! We'll reply to {email} soon."})
 
 
-@app.route("/contact", methods=["GET", "POST"])
-def contact():
-    if request.method == "POST":
-        name = request.form.get("name")
-        email = request.form.get("email")
-        flash(f"Thank you {name}! We'll reply to {email} soon.")
-        return redirect(url_for("contact"))
-    return render_template("contact.html")
-
-
-@app.route("/register", methods=["GET", "POST"])
-def register():
+@app.route("/api/register/meta")
+def api_register_meta():
     if "captcha" not in session:
         session["captcha"] = generate_captcha()
-
-    def render_form(form_data):
-        return render_template(
-            "register.html",
-            form_data=form_data,
-            faculties=faculties,
-            degree_levels=degree_levels,
-            states=states,
-            courses=database.get_all_courses(),
-            captcha=session["captcha"],
-        )
-
-    if request.method == "POST":
-        action = request.form.get("action")
-        form_data = request.form.to_dict()
-
-        if action == "send_otp":
-            mobile = request.form.get("mobile", "").strip()
-            if not (mobile.isdigit() and len(mobile) == 10):
-                flash("Enter a valid 10-digit mobile number before requesting an OTP.")
-            else:
-                otp = f"{random.randint(1000, 9999)}"
-                session["otp"] = otp
-                session["otp_mobile"] = mobile
-                flash(f"Demo OTP for +91{mobile}: {otp} (no SMS gateway in this demo, so it's shown here instead)")
-            session["captcha"] = generate_captcha()
-            return render_form(form_data)
-
-        if action == "refresh_captcha":
-            session["captcha"] = generate_captcha()
-            return render_form(form_data)
-
-        # action == "submit"
-        name = request.form.get("name", "").strip()
-        email = request.form.get("email", "").strip()
-        mobile = request.form.get("mobile", "").strip()
-        otp_entered = request.form.get("otp", "").strip()
-        state = request.form.get("state", "")
-        city = request.form.get("city", "").strip()
-        faculty = request.form.get("faculty", "")
-        degree = request.form.get("degree", "")
-        program = request.form.get("program", "")
-        captcha_entered = request.form.get("captcha_input", "").strip()
-        consent = request.form.get("consent")
-
-        errors = []
-        if not all([name, email, mobile, state, city, faculty, degree, program]):
-            errors.append("Please fill in all required fields.")
-        if not session.get("otp") or otp_entered != session.get("otp") or mobile != session.get("otp_mobile"):
-            errors.append("OTP verification failed. Please request a fresh OTP for this mobile number and try again.")
-        if captcha_entered.upper() != session.get("captcha", "").upper():
-            errors.append("Captcha does not match.")
-        if not consent:
-            errors.append("Please authorise us to contact you before submitting.")
-
-        session["captcha"] = generate_captcha()
-
-        if errors:
-            for e in errors:
-                flash(e)
-            return render_form(form_data)
-
-        reference = f"APT{100000 + database.count_appointments()}"
-        database.add_appointment(reference, name, email, mobile, state, city, faculty, degree, program)
-        session.pop("otp", None)
-        session.pop("otp_mobile", None)
-        flash(f"🎉 Appointment registered! Your reference number is {reference}. Our admissions team will contact you within 2 working days.")
-        return redirect(url_for("home"))
-
-    return render_form({})
+    return jsonify({
+        "faculties": faculties,
+        "degree_levels": degree_levels,
+        "states": states,
+        "courses": [dict(c) for c in database.get_all_courses()],
+        "captcha": session["captcha"],
+    })
 
 
-@app.route("/portal", methods=["GET", "POST"])
-def portal():
-    if request.method == "POST":
-        student_id = request.form.get("student_id")
-        password = request.form.get("password")
-        student = database.get_student(student_id)
+@app.route("/api/register/send-otp", methods=["POST"])
+def api_register_send_otp():
+    data = request.get_json(silent=True) or {}
+    mobile = (data.get("mobile") or "").strip()
 
-        if student and student["password"] == password:
-            session["student_id"] = student_id
-            return redirect(url_for("dashboard"))
-        else:
-            flash("Invalid Student ID or Password. Please try again.")
-            return redirect(url_for("portal"))
+    if not (mobile.isdigit() and len(mobile) == 10):
+        ok = False
+        message = "Enter a valid 10-digit mobile number before requesting an OTP."
+    else:
+        otp = f"{random.randint(1000, 9999)}"
+        session["otp"] = otp
+        session["otp_mobile"] = mobile
+        ok = True
+        message = f"Demo OTP for +91{mobile}: {otp} (no SMS gateway in this demo, so it's shown here instead)"
 
-    return render_template("portal_login.html")
+    session["captcha"] = generate_captcha()
+    return jsonify({"ok": ok, "message": message, "captcha": session["captcha"]})
+
+
+@app.route("/api/register/refresh-captcha", methods=["POST"])
+def api_register_refresh_captcha():
+    session["captcha"] = generate_captcha()
+    return jsonify({"captcha": session["captcha"]})
+
+
+@app.route("/api/register/submit", methods=["POST"])
+def api_register_submit():
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    email = (data.get("email") or "").strip()
+    mobile = (data.get("mobile") or "").strip()
+    otp_entered = (data.get("otp") or "").strip()
+    state = data.get("state") or ""
+    city = (data.get("city") or "").strip()
+    faculty = data.get("faculty") or ""
+    degree = data.get("degree") or ""
+    program = data.get("program") or ""
+    captcha_entered = (data.get("captcha_input") or "").strip()
+    consent = data.get("consent")
+
+    errors = []
+    if not all([name, email, mobile, state, city, faculty, degree, program]):
+        errors.append("Please fill in all required fields.")
+    if not session.get("otp") or otp_entered != session.get("otp") or mobile != session.get("otp_mobile"):
+        errors.append("OTP verification failed. Please request a fresh OTP for this mobile number and try again.")
+    if captcha_entered.upper() != session.get("captcha", "").upper():
+        errors.append("Captcha does not match.")
+    if not consent:
+        errors.append("Please authorise us to contact you before submitting.")
+
+    session["captcha"] = generate_captcha()
+
+    if errors:
+        return jsonify({"success": False, "errors": errors, "captcha": session["captcha"]}), 400
+
+    reference = f"APT{100000 + database.count_appointments()}"
+    database.add_appointment(reference, name, email, mobile, state, city, faculty, degree, program)
+    session.pop("otp", None)
+    session.pop("otp_mobile", None)
+    return jsonify({
+        "success": True,
+        "reference": reference,
+        "message": f"Appointment registered! Your reference number is {reference}. Our admissions team will contact you within 2 working days.",
+    })
 
 
 def get_logged_in_student():
@@ -183,52 +153,95 @@ def get_logged_in_student():
     return student_id, database.get_student(student_id)
 
 
-@app.route("/dashboard")
-def dashboard():
-    student_id, student = get_logged_in_student()
-    if not student:
-        flash("Please log in to access the Student Portal.")
-        return redirect(url_for("portal"))
-    return render_template("dashboard.html", student=student)
+def student_to_dict(student):
+    student_dict = dict(student)
+    student_dict.pop("password", None)
+    return student_dict
 
 
-@app.route("/course-details")
-def course_details():
-    student_id, student = get_logged_in_student()
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        student_id, student = get_logged_in_student()
+        if not student:
+            return jsonify({"error": "Please log in to access this resource."}), 401
+        return view(student_id, student, *args, **kwargs)
+    return wrapped
+
+
+@app.route("/api/portal/login", methods=["POST"])
+def api_portal_login():
+    data = request.get_json(silent=True) or {}
+    student_id = data.get("student_id")
+    password = data.get("password")
+    student = database.get_student(student_id)
+
+    if student and student["password"] == password:
+        session["student_id"] = student_id
+        return jsonify({"success": True, "student": student_to_dict(student)})
+    return jsonify({"success": False, "error": "Invalid Student ID or Password. Please try again."}), 401
+
+
+@app.route("/api/portal/logout", methods=["POST"])
+def api_portal_logout():
+    session.pop("student_id", None)
+    return jsonify({"success": True})
+
+
+@app.route("/api/portal/me")
+def api_portal_me():
+    _, student = get_logged_in_student()
     if not student:
-        flash("Please log in to access this page.")
-        return redirect(url_for("portal"))
+        return jsonify({"authenticated": False})
+    return jsonify({"authenticated": True, "student": student_to_dict(student)})
+
+
+@app.route("/api/course-details")
+@login_required
+def api_course_details(_student_id, student):
     subjects_by_semester = database.get_curriculum(student["course"])
-    return render_template("course_details.html", student=student, subjects_by_semester=subjects_by_semester)
+    subjects_by_semester = {
+        semester: [dict(subject) for subject in subjects]
+        for semester, subjects in subjects_by_semester.items()
+    }
+    return jsonify({"student": student_to_dict(student), "subjects_by_semester": subjects_by_semester})
 
 
-@app.route("/attendance-sheet")
-def attendance_sheet():
-    student_id, student = get_logged_in_student()
-    if not student:
-        flash("Please log in to access this page.")
-        return redirect(url_for("portal"))
-    records = database.get_attendance_records(student_id)
+@app.route("/api/attendance-sheet")
+@login_required
+def api_attendance_sheet(student_id, student):
+    records = [dict(r) for r in database.get_attendance_records(student_id)]
     present_count = len([r for r in records if r["status"] == "Present"])
     total = len(records)
-    return render_template("attendance_sheet.html", student=student, records=records, present_count=present_count, total=total)
+    return jsonify({
+        "student": student_to_dict(student),
+        "records": records,
+        "present_count": present_count,
+        "total": total,
+    })
 
 
-@app.route("/year-info")
-def year_info_page():
-    student_id, student = get_logged_in_student()
-    if not student:
-        flash("Please log in to access this page.")
-        return redirect(url_for("portal"))
+@app.route("/api/year-info")
+@login_required
+def api_year_info(_student_id, student):
     info = database.get_year_info(student["year"])
-    return render_template("year_info.html", student=student, info=info)
+    if info is None:
+        return jsonify({"error": "No academic info for this year."}), 404
+    return jsonify({"student": student_to_dict(student), "info": dict(info)})
 
 
-@app.route("/logout")
-def logout():
-    session.pop("student_id", None)
-    flash("You have been logged out.")
-    return redirect(url_for("home"))
+@app.route("/", defaults={"path": ""})
+@app.route("/<path:path>")
+def spa(path):
+    """Serve the built React app, falling back to index.html for client-side routes."""
+    if path.startswith("api/"):
+        abort(404)
+    full_path = os.path.join(FRONTEND_DIST, path)
+    if path and os.path.isfile(full_path):
+        return send_from_directory(FRONTEND_DIST, path)
+    if path.startswith("assets/"):
+        abort(404)
+    return send_from_directory(FRONTEND_DIST, "index.html")
 
 
 if __name__ == "__main__":

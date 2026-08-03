@@ -3,4 +3,4 @@ __pycache__/
 *.pyc
 instance/
 college.db
-static/css/templates/
+frontend/node_modules/
