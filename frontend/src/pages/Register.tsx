@@ -340,8 +340,9 @@ export function Register() {
               />
             </div>
 
-            <label className="flex items-start gap-3 text-sm text-muted-foreground">
+            <label htmlFor="consent" className="flex items-start gap-3 text-sm text-muted-foreground">
               <Checkbox
+                id="consent"
                 checked={form.consent}
                 onCheckedChange={(checked) => updateField("consent", checked === true)}
                 className="mt-0.5"
